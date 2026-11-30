@@ -132,21 +132,44 @@ set('ozEN',oz);set('tolaEN',f(tola21));set('tenTolaEN',f(tenTola));set('enK24',f
 set('ozAR',toAr(oz));set('tolaAR',toAr(f(tola21)));set('tenTolaAR',toAr(f(tenTola)));set('arK24',toAr(f(p24k)));set('arK21',toAr(f(p21k)));set('arK18',toAr(f(p18k)));
 if(redraw)return;const n=new Date(),stamp=n.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'})+' · '+n.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 lastStamp=stamp;set('updEN','LAST UPDATED: '+stamp);set('updAR','آخر تحديث: '+toAr(stamp));}
+/* ===== PRICE SOURCE =====
+   TEMPORARY: goldapi.io with 4 keys (if one key fails, the next key is tried automatically).
+   To go back to the old free API, change PRICE_SOURCE to 'gold-api' (nothing else needed). */
+const PRICE_SOURCE='goldapi'; /* 'goldapi' or 'gold-api' */
+const GOLDAPI_KEYS=['goldapi-h1s19mkylgyry-io','goldapi-c1v6w5sml0otz2o-io','goldapi-1ezyxdsml4aps68-io','goldapi-h5rolsmkzbgcc5-io'];
+let keyIdx=0;try{const k=parseInt(localStorage.getItem('gk'),10);if(k>=0&&k<GOLDAPI_KEYS.length)keyIdx=k}catch(e){}
+async function fetchPrice(signal){
+  if(PRICE_SOURCE!=='goldapi'){
+    const r=await fetch('https://api.gold-api.com/price/XAU',{signal,cache:'no-store'});
+    if(!r.ok)throw new Error('Price service unavailable');
+    const d=await r.json();if(typeof d.price!=='number')throw new Error('Invalid gold price data');return d.price;
+  }
+  let lastErr=new Error('No key worked');
+  for(let t=0;t<GOLDAPI_KEYS.length;t++){
+    const i=(keyIdx+t)%GOLDAPI_KEYS.length;
+    try{
+      const r=await fetch('https://www.goldapi.io/api/price/XAU/USD',{headers:{'x-access-token':GOLDAPI_KEYS[i]},signal,cache:'no-store'});
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      const d=await r.json();
+      if(typeof d.price!=='number'||!(d.price>0))throw new Error('Invalid gold price data');
+      if(i!==keyIdx){keyIdx=i;try{localStorage.setItem('gk',String(i))}catch(e){}}
+      return d.price;
+    }catch(e){lastErr=e;if(signal&&signal.aborted)break}
+  }
+  throw lastErr;
+}
 async function load(){
   clearTimeout(retryTimer);
   const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),10000);
   try{
-    const r=await fetch('https://api.gold-api.com/price/XAU',{signal:ctl.signal,cache:'no-store'});
-    if(!r.ok)throw new Error('Price service unavailable');
-    const data=await r.json();
-    if(typeof data.price!=='number')throw new Error('Invalid gold price data');
-    lastRaw=data.price;render(data.price);
+    const price=await fetchPrice(ctl.signal);
+    lastRaw=price;render(price);
   }catch(e){
     /* Offline or API error: the last price stays on screen, only the status line changes */
     console.error(e);
     document.getElementById('updEN').textContent=lastStamp?'LAST UPDATED: '+lastStamp+' · OFFLINE':'WAITING FOR INTERNET…';
     document.getElementById('updAR').textContent=lastStamp?'آخر تحديث: '+toAr(lastStamp)+' · لا يوجد اتصال':'بانتظار الاتصال بالإنترنت…';
-    if(window.SettingsPopup&&SettingsPopup.autoOn())retryTimer=setTimeout(load,60000);
+    if(window.SettingsPopup&&SettingsPopup.autoOn())retryTimer=setTimeout(load,PRICE_SOURCE==='goldapi'?300000:60000);
   }finally{clearTimeout(to)}
 }
 function isFS(){return !!document.fullscreenElement||(innerWidth>=screen.width-2&&innerHeight>=screen.height-2)}

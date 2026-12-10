@@ -135,7 +135,7 @@ lastStamp=stamp;set('updEN','LAST UPDATED: '+stamp);set('updAR','آخر تحدي
 /* ===== PRICE SOURCE =====
    TEMPORARY: goldapi.io with 4 keys (if one key fails, the next key is tried automatically).
    To go back to the old free API, change PRICE_SOURCE to 'gold-api' (nothing else needed). */
-const PRICE_SOURCE='gold-api'; /* 'goldapi' or 'gold-api' */
+const PRICE_SOURCE='goldapi'; /* 'goldapi' or 'gold-api' */
 const GOLDAPI_KEYS=['goldapi-h1s19mkylgyry-io','goldapi-c1v6w5sml0otz2o-io','goldapi-1ezyxdsml4aps68-io','goldapi-h5rolsmkzbgcc5-io'];
 let keyIdx=0;try{const k=parseInt(localStorage.getItem('gk'),10);if(k>=0&&k<GOLDAPI_KEYS.length)keyIdx=k}catch(e){}
 async function fetchPrice(signal){
